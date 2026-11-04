@@ -44,7 +44,7 @@ Braucht Node 24 und pnpm.
 pnpm install
 pnpm dev-pockettype                                         # Entwicklung, http://localhost:3000/desktop.html
 pnpm build-pockettype                                       # Build nach frontend/dist
-scripts/pockettype/nach-vibe-learning.sh ../vibe-learning   # bauen und nach vibe-learning/pb_public/tippen/
+scripts/pockettype/nach-vibe-learning.sh ../vibe-learning   # bauen und nach vibe-learning/pb_public/IT/tippen/
 python3 scripts/pockettype/ausduennen.py                    # Sprachen/Schriften/Dateien ausdünnen (wiederholbar)
 ```
 

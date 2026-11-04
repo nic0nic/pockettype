@@ -33,6 +33,6 @@ Läuft als Bereich „Tippen“ in vibe learning (Nachbar-Repo `../vibe-learning
 
 1. `pnpm ts-check` (Fehler zu `firebase-config` ist bekannt) und Tests: `cd frontend && pnpm exec vitest run`.
 2. Im Browser testen: `scripts/pockettype/nach-vibe-learning.sh ../vibe-learning`, dann in vibe-learning
-   PocketBase starten und `/tippen/pockettype.html` öffnen. Nicht getestet? Dann klar sagen.
+   PocketBase starten und `/IT/tippen/pockettype.html` öffnen. Nicht getestet? Dann klar sagen.
 3. Committen mit kurzer deutscher Nachricht (pre-commit-Hook formatiert und prüft). In vibe-learning
-   den neuen Build in `pb_public/tippen/` mitcommitten.
+   den neuen Build in `pb_public/IT/tippen/` mitcommitten.

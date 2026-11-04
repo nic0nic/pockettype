@@ -1,29 +1,35 @@
 #!/usr/bin/env bash
-# Baut pockettype für vibe learning und kopiert es nach <vibe-learning>/pb_public/tippen/.
+# Baut pockettype für vibe learning und kopiert es nach <vibe-learning>/pb_public/IT/tippen/.
 #
 # Aufruf im Hauptordner von pockettype:
 #   scripts/pockettype/nach-vibe-learning.sh ../vibe-learning
 #
 # Die Seite heißt dort pockettype.html, dazu lektionen.html („Lektion üben“) und aufgabe.html
-# („Aufgabe“), jeweils dieselbe Seite mit anderem data-pt. Die Bereichsseite tippen/index.html gehört
-# zu vibe learning und bleibt erhalten; alles andere in tippen/ wird ersetzt.
+# („Aufgabe“), jeweils dieselbe Seite mit anderem data-pt. Die Bereichsseite IT/tippen/index.html gehört
+# zu vibe learning und bleibt erhalten; alles andere in IT/tippen/ wird ersetzt.
+# katalog.js, nav.js und sync.js liegen im Hauptordner pb_public/; die Verweise darauf
+# (in desktop-head.html "../") werden auf die Tiefe von PFAD gesetzt.
 # Dazu kommen LICENSE.txt und QUELLE.txt (Herkunft, Commit).
 # Braucht Node 24 und pnpm (siehe package.json, "engines").
 set -euo pipefail
 
 ZIEL_REPO="${1:?Pfad zu vibe-learning angeben, z. B. ../vibe-learning}"
-ZIEL="$(cd "$ZIEL_REPO" && pwd)/pb_public/tippen"
+PFAD=IT/tippen                                   # Ordner unter pb_public, zugleich Adresse /IT/tippen/
+ZIEL="$(cd "$ZIEL_REPO" && pwd)/pb_public/$PFAD"
+HOCH="$(printf '../%.0s' $(seq $(( $(tr -cd / <<< "$PFAD" | wc -c) + 1 ))))"   # IT/tippen -> ../../
 HIER="$(cd "$(dirname "$0")/../.." && pwd)"
 
-[ -f "$ZIEL/../katalog.js" ] || { echo "Kein vibe-learning unter $ZIEL_REPO (pb_public/katalog.js fehlt)"; exit 1; }
+[ -f "$ZIEL/$HOCH/katalog.js" ] || { echo "Kein vibe-learning unter $ZIEL_REPO (pb_public/katalog.js fehlt)"; exit 1; }
 
 cd "$HIER"
-POCKETTYPE_BASE=/tippen/ pnpm build-pockettype
+POCKETTYPE_BASE=/$PFAD/ pnpm build-pockettype
 
 mkdir -p "$ZIEL"
 find "$ZIEL" -mindepth 1 -maxdepth 1 ! -name index.html -exec rm -rf {} +
 cp -r frontend/dist/. "$ZIEL/"
-mv "$ZIEL/desktop.html" "$ZIEL/pockettype.html"
+sed -E "s#(src|href)=\"\.\./(katalog|nav|sync)\.js\"#\1=\"$HOCH\2.js\"#g" "$ZIEL/desktop.html" > "$ZIEL/pockettype.html"
+rm "$ZIEL/desktop.html"
+grep -q "src=\"$HOCH""katalog.js\"" "$ZIEL/pockettype.html" || { echo "pockettype.html: Verweis auf katalog.js nicht angepasst"; exit 1; }
 # Lektionsseite: dieselbe Seite mit data-pt="lektionen" (pockettype/lektionen.ts) und eigener Tool-id
 sed 's/<html lang="de" data-trainer="tippen">/<html lang="de" data-trainer="lektionen" data-pt="lektionen">/' "$ZIEL/pockettype.html" > "$ZIEL/lektionen.html"
 grep -q 'data-pt="lektionen"' "$ZIEL/lektionen.html" || { echo "lektionen.html: data-pt nicht gesetzt"; exit 1; }

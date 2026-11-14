@@ -9,7 +9,7 @@
 # zu vibe learning und bleibt erhalten; alles andere in IT/tippen/ wird ersetzt.
 # katalog.js, nav.js und sync.js liegen im Hauptordner pb_public/; die Verweise darauf
 # (in desktop-head.html "../") werden auf die Tiefe von PFAD gesetzt.
-# Dazu kommen LICENSE.txt und QUELLE.txt (Herkunft, Commit).
+# Dazu kommen LICENSE.txt, LICENSE-fonts.txt (Schriften) und QUELLE.txt (Herkunft, Commit).
 # Braucht Node 24 und pnpm (siehe package.json, "engines").
 set -euo pipefail
 
@@ -38,5 +38,7 @@ sed 's/<html lang="de" data-trainer="tippen">/<html lang="de" data-trainer="tipp
 grep -q 'data-pt="aufgabe"' "$ZIEL/aufgabe.html" || { echo "aufgabe.html: data-pt nicht gesetzt"; exit 1; }
 # GPL-3.0: Lizenz und Hinweis auf den Quellcode gehören zu den ausgelieferten Dateien
 cp LICENSE "$ZIEL/LICENSE.txt"
-printf 'pockettype – gebaut aus https://github.com/nic0nic/pockettype (Commit %s)\nbasiert auf Monkeytype (https://github.com/monkeytypegame/monkeytype) und monkeytype-desktop\nLektionen (lektionen/): TIPP10 2.1.0, Tom Thielicke IT Solutions, GPL-2.0, siehe lektionen/LICENSE-TIPP10.txt\nLizenz: GPL-3.0, siehe LICENSE.txt. Nicht von Hand ändern, sondern im pockettype-Repo\nscripts/pockettype/nach-vibe-learning.sh ausführen.\n' "$(git rev-parse --short HEAD)" > "$ZIEL/QUELLE.txt"
+# Schriften (OFL/Apache): Copyright-Hinweise und Lizenztexte
+cp "$HIER/scripts/pockettype/LICENSE-fonts.txt" "$ZIEL/LICENSE-fonts.txt"
+printf 'pockettype – gebaut aus https://github.com/nic0nic/pockettype (Commit %s)\nbasiert auf Monkeytype (https://github.com/monkeytypegame/monkeytype) und monkeytype-desktop\nLektionen (lektionen/): TIPP10 2.1.0, Tom Thielicke IT Solutions, GPL-2.0, siehe lektionen/LICENSE-TIPP10.txt\nLizenz: GPL-3.0, siehe LICENSE.txt. Schriften: siehe LICENSE-fonts.txt.\nNicht von Hand ändern, sondern im pockettype-Repo\nscripts/pockettype/nach-vibe-learning.sh ausführen.\n' "$(git rev-parse --short HEAD)" > "$ZIEL/QUELLE.txt"
 echo "pockettype nach $ZIEL kopiert ($(du -sh "$ZIEL" | cut -f1))"

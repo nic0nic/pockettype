@@ -35,6 +35,8 @@ Geändert gegenüber Monkeytype (Stand 03.11.2026):
 - „Lektion üben“ (`lektionen.html`): die TIPP10-Lektionen in fester Reihenfolge, Auswahl wie die Sprache
 - „Aufgabe“ (`aufgabe.html`): Text der Lehrkraft komplett abschreiben, beliebig oft; nur sichtbar,
   wenn die Klasse eine aktive Aufgabe hat
+- „Wörter filtern“ (Filter-Symbol über dem Text, auch unter „eigener Text“): nur Wörter aus bekannten
+  Buchstaben oder bis zu einer TIPP10-Lektion; unter „eigener Text“ auch als .txt mit wählbarer Zeichenzahl
 
 ## Bauen
 

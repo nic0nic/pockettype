@@ -15,6 +15,7 @@ import {
   istLektionsSeite,
   setzeDauer,
 } from "../../../pockettype/lektionen";
+import { filterAktiv, setDirektModus } from "../../../pockettype/woerterfilter";
 import { isAuthenticated } from "../../../states/core";
 import { showModal } from "../../../states/modals";
 import { getResultVisible, getFocus } from "../../../states/test";
@@ -61,6 +62,7 @@ export function TestConfig(): JSXElement {
           <PuncAndNum />
           <Mode />
           <Mode2 />
+          <WoerterFilter />
         </Show>
       </div>
       <Button
@@ -98,6 +100,29 @@ function TCButton(props: {
       onClick={props.onClick}
       disabled={getFocus() || getResultVisible() || props.disabled}
     />
+  );
+}
+
+// pockettype: Filter-Symbol, öffnet „Wörter filtern“ zum direkten Üben (woerterfilter.ts)
+function WoerterFilter(): JSXElement {
+  return (
+    <div
+      class={cn(
+        cardClass,
+        "absolute top-0 left-full ml-(--card-gap) h-full content-center",
+      )}
+      aria-label={t("filter.symbol")}
+      data-balloon-pos="down"
+    >
+      <TCButton
+        fa={{ icon: "fa-filter" }}
+        active={filterAktiv() && getConfig.mode === "custom"}
+        onClick={() => {
+          setDirektModus(true);
+          showModal("WordFilter");
+        }}
+      />
+    </div>
   );
 }
 

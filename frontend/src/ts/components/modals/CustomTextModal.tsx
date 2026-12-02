@@ -8,6 +8,8 @@ import type { FaSolidIcon } from "../../types/font-awesome";
 import { setConfig } from "../../config/setters";
 import { Config } from "../../config/store";
 import { restartTestEvent } from "../../events/test";
+import { t } from "../../pockettype/i18n";
+import { setDirektModus, setFilterAktiv } from "../../pockettype/woerterfilter";
 import {
   getCustomTextIndicator,
   setCustomTextIndicator,
@@ -158,6 +160,7 @@ export function CustomTextModal(): JSXElement {
         setConfig("mode", "custom");
       }
       PractiseWords.resetBefore();
+      setFilterAktiv(false); // pockettype: Text kommt nicht mehr vom Filter-Symbol
       restartTestEvent.dispatch();
       hideModalAndClearChain("CustomText");
     },
@@ -630,8 +633,12 @@ export function CustomTextModal(): JSXElement {
               <Button
                 variant="button"
                 fa={{ icon: "fa-filter" }}
-                text="words filter"
-                onClick={() => showModal("WordFilter")}
+                // pockettype: deutscher Text, Dialog mit Ersetzen/Herunterladen
+                text={t("filter.titel")}
+                onClick={() => {
+                  setDirektModus(false);
+                  showModal("WordFilter");
+                }}
               />
               <Button
                 variant="button"

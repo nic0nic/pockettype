@@ -12,6 +12,7 @@
  * alleLektionen()           alle Lektionen (Auswahl in der Befehlszeile: lektion-auswahl.ts, eigene Datei,
  *                           weil die Befehlszeile sonst Kreis-Abhängigkeiten mit test-logic.ts erzeugt)
  * lektionsName(nr)          „Lektion 3 (ri)“
+ * ladeLektionen()           lädt die Lektionsdaten einmal (auch für den Wörterfilter, woerterfilter.ts)
  *
  * Text wie TIPP10 ohne „intelligente“ Auswahl: Einträge in fester Reihenfolge, danach wieder von vorn.
  * Wortlektionen (1–6): Leerzeichen, nach mehr als 35 Zeichen ein Zeilenumbruch (Enter).
@@ -107,12 +108,22 @@ function anwenden(neuStarten: boolean): void {
   if (neuStarten) restartTestEvent.dispatch();
 }
 
+let laden: Promise<Lektion[]> | null = null;
+
+export async function ladeLektionen(): Promise<Lektion[]> {
+  laden ??= fetch(`${import.meta.env.BASE_URL}lektionen/tipp10-de-qwertz.json`)
+    .then(async (r) => ((await r.json()) as { lektionen: Lektion[] }).lektionen)
+    .then((l) => (alle = l))
+    .catch((err: unknown) => {
+      laden = null;
+      throw err;
+    });
+  return laden;
+}
+
 export async function initLektionen(): Promise<void> {
   try {
-    const r = await fetch(
-      `${import.meta.env.BASE_URL}lektionen/tipp10-de-qwertz.json`,
-    );
-    alle = ((await r.json()) as { lektionen: Lektion[] }).lektionen;
+    await ladeLektionen();
   } catch (err) {
     showErrorNotification("Lektionen konnten nicht geladen werden", {
       error: err,

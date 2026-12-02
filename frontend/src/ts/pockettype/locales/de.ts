@@ -144,6 +144,32 @@ const de = {
   "xp.incomplete": "abgebrochene Tests",
   "xp.daily": "Tagesbonus",
   "xp.configMultiplier": "Faktor gesamt",
+
+  // Wörter filtern (components/modals/WordFilterModal.tsx, pockettype/woerterfilter.ts)
+  "filter.titel": "Wörter filtern",
+  "filter.symbol": "Wörter nach Buchstaben filtern",
+  "filter.woerterbuch": "Wörterbuch",
+  "filter.lektion": "Buchstaben bis TIPP10-Lektion",
+  "filter.keineLektion": "– selbst eingeben –",
+  "filter.buchstaben": "bekannte Buchstaben",
+  "filter.hinweis":
+    "Es kommen nur Wörter vor, die ausschließlich aus diesen Zeichen bestehen. Leerzeichen werden ignoriert. Großbuchstaben nur, wenn sie im Feld stehen (TIPP10 ab Lektion 6).",
+  "filter.min": "Wortlänge min.",
+  "filter.max": "Wortlänge max.",
+  "filter.laedt": "Wörter werden geladen …",
+  "filter.gefunden": "{n} Wörter gefunden",
+  "filter.keineWoerter": "Keine passenden Wörter gefunden",
+  "filter.ueben": "Üben",
+  "filter.uebenHinweis":
+    "Üben startet einen Test mit 50 zufälligen Wörtern aus dem Filter (änderbar unter „eigener Text“).",
+  "filter.ersetzenHinweis":
+    "„Ersetzen“ setzt die gefundenen Wörter als eigenen Text ein, „Hinzufügen“ hängt sie an. „Herunterladen“ speichert einen Zufallstext mit höchstens so vielen Zeichen als .txt-Datei.",
+  "filter.ersetzen": "Ersetzen",
+  "filter.hinzufuegen": "Hinzufügen",
+  "filter.zeichenzahl": "Zeichen",
+  "filter.zeichenzahlFehlt": "Bitte eine Zeichenzahl angeben",
+  "filter.herunterladen": "Herunterladen",
+  "filter.heruntergeladen": "Text mit {n} Zeichen heruntergeladen",
 } as const;
 
 export default de;

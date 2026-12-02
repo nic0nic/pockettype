@@ -23,6 +23,8 @@ Läuft als Bereich „Tippen“ in vibe learning (Nachbar-Repo `../vibe-learning
 - `pockettype/vibe.ts`: Tastatur/Fokus für Menüleiste und Anmeldung von vibe learning
 - `pockettype/lektionen.ts`, `lektion-auswahl.ts`: „Lektion üben“ (Seite mit `data-pt="lektionen"`),
   Daten in `static/lektionen/` (TIPP10, GPL-2.0, nur als Datendatei, nie Code aus TIPP10 übernehmen)
+- `pockettype/woerterfilter.ts` + `components/modals/WordFilterModal.tsx` (umgebaut): Wörter filtern nach
+  Buchstaben/TIPP10-Lektion, Üben (Filter-Symbol in TestConfig.tsx) oder .txt-Download (über „eigener Text“)
 - `pockettype/aufgabe.ts`: „Aufgabe“ (Seite mit `data-pt="aufgabe"`), Text der Lehrkraft vom Server
 - Neue Felder im Ergebnis nur setzen, wenn sie einen Wert haben: ein Feld mit `undefined` verwirft
   das ganze Ergebnis (countUndefined in test-logic.ts)
@@ -32,6 +34,8 @@ Läuft als Bereich „Tippen“ in vibe learning (Nachbar-Repo `../vibe-learning
 ## Nach jeder Änderung
 
 1. `pnpm ts-check` (Fehler zu `firebase-config` ist bekannt) und Tests: `cd frontend && pnpm exec vitest run`.
+   Mit Node 26 statt 24: `npm_config_engine_strict=false` für pnpm und `NODE_OPTIONS=--no-experimental-webstorage`
+   für vitest (sonst fehlt localStorage in den Tests).
 2. Im Browser testen: `scripts/pockettype/nach-vibe-learning.sh ../vibe-learning`, dann in vibe-learning
    PocketBase starten und `/IT/tippen/pockettype.html` öffnen. Nicht getestet? Dann klar sagen.
 3. Committen mit kurzer deutscher Nachricht (pre-commit-Hook formatiert und prüft). In vibe-learning

@@ -1,34 +1,43 @@
+// pockettype: Dialog „Wörter filtern“ neu (statt des englischen „words filter“ von Monkeytype).
+// Wörter eines deutschen Wörterbuchs, die nur aus bekannten Zeichen bestehen; die Zeichen kommen
+// aus dem Eingabefeld oder aus einer TIPP10-Lektion. Logik in pockettype/woerterfilter.ts.
+// Über „eigener Text“: Ersetzen, Hinzufügen, Herunterladen (.txt). Über das Filter-Symbol: Üben.
 import type { Language } from "@monkeytype/schemas/languages";
-import type { LayoutObject } from "@monkeytype/schemas/layouts";
 
 import { tryCatch } from "@monkeytype/util/trycatch";
-import { createForm } from "@tanstack/solid-form";
 import {
   createMemo,
   createResource,
   createSignal,
   JSXElement,
   Setter,
+  Show,
 } from "solid-js";
 
-import { LanguageList } from "../../constants/languages";
-import { LayoutsList } from "../../constants/layouts";
 import { createDebouncedSignal } from "../../hooks/createDebouncedSignal";
-import { hideLoaderBar, showLoaderBar } from "../../states/loader-bar";
+import { t, languageName } from "../../pockettype/i18n";
+import { ladeLektionen, lektionsName } from "../../pockettype/lektionen";
+import {
+  bekannteZeichen,
+  direktModus,
+  filtereWoerter,
+  lies,
+  merke,
+  starteMitWoertern,
+  zeichenAlsText,
+  zeichenAusEingabe,
+  zufallsText,
+} from "../../pockettype/woerterfilter";
 import { hideModal } from "../../states/modals";
 import {
   showNoticeNotification,
-  showErrorNotification,
+  showSuccessNotification,
 } from "../../states/notifications";
 import * as JSONData from "../../utils/json-data";
 import * as Misc from "../../utils/misc";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
-import { Separator } from "../common/Separator";
-import { Checkbox } from "../ui/form/Checkbox";
-import { InputField } from "../ui/form/InputField";
 import { LabeledField } from "../ui/form/LabeledField";
-import { SubmitButton } from "../ui/form/SubmitButton";
 import SlimSelect from "../ui/SlimSelect";
 
 type CustomTextIncomingData =
@@ -38,400 +47,252 @@ type CustomTextIncomingData =
     ))
   | null;
 
-type FilterPreset = {
-  display: string;
-  getIncludeString: (layout: LayoutObject) => string[][];
-} & (
-  | { exactMatch: true }
-  | {
-      exactMatch?: false;
-      getExcludeString?: (layout: LayoutObject) => string[][];
-    }
-);
+const WOERTERBUECHER = ["german_10k", "german_1k", "german"];
 
-const presets: Record<string, FilterPreset> = {
-  homeKeys: {
-    display: "home keys",
-    getIncludeString: (layout) => {
-      const homeKeysLeft = layout.keys.row3.slice(0, 4);
-      const homeKeysRight = layout.keys.row3.slice(6, 10);
-      return [...homeKeysLeft, ...homeKeysRight];
-    },
-    exactMatch: true,
-  },
-  leftHand: {
-    display: "left hand",
-    getIncludeString: (layout) => {
-      const topRowInclude = layout.keys.row2.slice(0, 5);
-      const homeRowInclude = layout.keys.row3.slice(0, 5);
-      const bottomRowInclude = layout.keys.row4.slice(0, 5);
-      return [...topRowInclude, ...homeRowInclude, ...bottomRowInclude];
-    },
-    exactMatch: true,
-  },
-  rightHand: {
-    display: "right hand",
-    getIncludeString: (layout) => {
-      const topRowInclude = layout.keys.row2.slice(5);
-      const homeRowInclude = layout.keys.row3.slice(5);
-      const bottomRowInclude = layout.keys.row4.slice(4);
-      return [...topRowInclude, ...homeRowInclude, ...bottomRowInclude];
-    },
-    exactMatch: true,
-  },
-  homeRow: {
-    display: "home row",
-    getIncludeString: (layout) => layout.keys.row3,
-    exactMatch: true,
-  },
-  topRow: {
-    display: "top row",
-    getIncludeString: (layout) => layout.keys.row2,
-    exactMatch: true,
-  },
-  bottomRow: {
-    display: "bottom row",
-    getIncludeString: (layout) => layout.keys.row4,
-    exactMatch: true,
-  },
-};
-
-const languageOptions = LanguageList.map((lang) => ({
-  value: lang,
-  text: lang.replace(/_/gi, " "),
+const woerterbuchOptionen = WOERTERBUECHER.map((w) => ({
+  value: w,
+  text: languageName(w).replace(/_/g, " "),
 }));
-
-const layoutOptions = LayoutsList.map((layout) => ({
-  value: layout,
-  text: layout.replace(/_/gi, " "),
-}));
-
-const presetOptions = Object.entries(presets).map(([id, preset]) => ({
-  value: id,
-  text: preset.display,
-}));
-
-type FilterFormValues = {
-  include: string;
-  exclude: string;
-  minLength: string;
-  maxLength: string;
-  regex: string;
-  exactMatch: boolean;
-};
-
-type FilterResult = { words: string[] } | { error: string };
-
-function filterWordList(
-  value: FilterFormValues,
-  words: string[],
-): FilterResult {
-  const exactMatchOnly = value.exactMatch;
-
-  // Source - https://stackoverflow.com/a/874742
-  // Retrieved 2026-06-23, License - CC BY-SA 3.0
-  // Separates string into regex expression
-  let reglit = new RegExp("");
-  try {
-    const flags = value.regex.replace(/.*\/([gimy]*)$/, "$1");
-    const pattern = value.regex.replace(new RegExp(`^/(.*?)/${flags}$`), "$1");
-    reglit = new RegExp(pattern, flags);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return { error: "Invalid Regex Expression" };
-    }
-    return { error: String(error) };
-  }
-
-  let filterin = Misc.escapeRegExp(value.include.trim());
-  filterin = filterin.replace(/\s+/gi, "|");
-
-  if (exactMatchOnly && filterin === "") {
-    return { error: "Include field is required for exact match" };
-  }
-  const regincl = exactMatchOnly
-    ? new RegExp(`^[${filterin}]+$`, "i")
-    : new RegExp(filterin, "i");
-
-  let filterout = Misc.escapeRegExp(value.exclude.trim());
-  filterout = filterout.replace(/\s+/gi, "|");
-  const regexcl = new RegExp(filterout, "i");
-
-  const max = value.maxLength === "" ? 999 : parseInt(value.maxLength);
-  const min = value.minLength === "" ? 1 : parseInt(value.minLength);
-
-  const filteredWords: string[] = [];
-  for (const word of words) {
-    const testincl = regincl.test(word);
-    const testexcl =
-      exactMatchOnly || filterout === "" ? false : regexcl.test(word);
-    const testlit = exactMatchOnly ? true : reglit.test(word);
-    if (
-      testincl &&
-      !testexcl &&
-      testlit &&
-      word.length <= max &&
-      word.length >= min
-    ) {
-      filteredWords.push(word);
-    }
-  }
-  return { words: filteredWords };
-}
 
 export function WordFilterModal(props: {
   setChainedData: Setter<CustomTextIncomingData>;
 }): JSXElement {
-  const [language, setLanguage] = createSignal(languageOptions[0]?.value ?? "");
-  const [layout, setLayout] = createSignal(layoutOptions[0]?.value ?? "");
-  const [preset, setPreset] = createSignal(presetOptions[0]?.value ?? "");
-  const [loading, setLoading] = createSignal(false);
+  const gespeichertesBuch = lies("woerterbuch") ?? "";
+  const [woerterbuch, setWoerterbuch] = createSignal(
+    WOERTERBUECHER.includes(gespeichertesBuch)
+      ? gespeichertesBuch
+      : "german_10k",
+  );
+  const [buchstaben, setBuchstaben] = createSignal(lies("buchstaben") ?? "");
+  const [lektionNr, setLektionNr] = createSignal(Number(lies("lektion")) || 0);
+  const [minLaenge, setMinLaenge] = createSignal(lies("min") ?? "");
+  const [maxLaenge, setMaxLaenge] = createSignal(lies("max") ?? "");
+  const [zeichenzahl, setZeichenzahl] = createSignal(
+    lies("zeichenzahl") ?? "300",
+  );
 
-  let submitAction: "set" | "add" = "set";
+  const [lektionen] = createResource(async () => {
+    const { data } = await tryCatch(ladeLektionen());
+    return data ?? [];
+  });
 
-  const form = createForm(() => ({
-    defaultValues: {
-      include: "",
-      exclude: "",
-      minLength: "",
-      maxLength: "",
-      regex: "",
-      exactMatch: false,
-    },
-    onSubmit: async ({ value }) => {
-      setLoading(true);
-      showLoaderBar();
-      try {
-        const { data: languageWordList, error } = await tryCatch(
-          JSONData.getLanguage(language() as Language),
-        );
+  const lektionsOptionen = () => [
+    { value: "0", text: t("filter.keineLektion") },
+    ...(lektionen() ?? []).map((l) => ({
+      value: String(l.nr),
+      text: lektionsName(l.nr),
+    })),
+  ];
 
-        if (error) {
-          showErrorNotification("Failed to filter language words", { error });
-          return;
-        }
-
-        const result = filterWordList(value, languageWordList.words);
-        if ("error" in result) {
-          showNoticeNotification(result.error);
-          return;
-        }
-
-        if (result.words.length === 0) {
-          showNoticeNotification("No words found");
-          return;
-        }
-        props.setChainedData({
-          splitText: result.words,
-          set: submitAction === "set",
-        });
-        hideModal("WordFilter");
-      } finally {
-        hideLoaderBar();
-        setLoading(false);
-      }
-    },
-  }));
-
-  const isExactMatch = form.useStore((s) => s.values.exactMatch);
-
-  const [languageWords] = createResource(language, async (lang) => {
+  const [woerterListe] = createResource(woerterbuch, async (lang) => {
     const { data } = await tryCatch(JSONData.getLanguage(lang as Language));
     return data?.words ?? null;
   });
 
-  const formValues = form.useStore((s) => s.values);
+  const eingaben = () => ({
+    buchstaben: buchstaben(),
+    min: minLaenge(),
+    max: maxLaenge(),
+  });
+  const verzoegert = createDebouncedSignal(eingaben, 250);
 
-  // debounce the preview so it doesn't refilter the whole word list on every keystroke
-  const debouncedValues = createDebouncedSignal(formValues, 250);
-
-  const matchResult = createMemo<FilterResult | null>(() => {
-    const words = languageWords();
-    if (words === null || words === undefined) return null;
-    return filterWordList(debouncedValues(), words);
+  const treffer = createMemo<string[] | null>(() => {
+    const woerter = woerterListe();
+    if (woerter === null || woerter === undefined) return null;
+    const e = verzoegert();
+    return filtereWoerter(
+      woerter,
+      zeichenAusEingabe(e.buchstaben),
+      e.min === "" ? 1 : parseInt(e.min),
+      e.max === "" ? 999 : parseInt(e.max),
+    );
   });
 
-  const applyPreset = async () => {
-    const presetToApply = presets[preset()];
-    if (presetToApply === undefined) {
-      showErrorNotification(`Preset ${preset()} not found`);
-      return;
-    }
-
-    const layoutData = await JSONData.getLayout(layout());
-    form.setFieldValue(
-      "include",
-      presetToApply
-        .getIncludeString(layoutData)
-        .map((x) => x[0])
-        .join(" "),
-    );
-
-    if (presetToApply.exactMatch === true) {
-      form.setFieldValue("exactMatch", true);
-      form.setFieldValue("exclude", "");
-      form.setFieldValue("regex", "");
-    } else {
-      form.setFieldValue("exactMatch", false);
-      if (presetToApply.getExcludeString !== undefined) {
-        form.setFieldValue(
-          "exclude",
-          presetToApply
-            .getExcludeString(layoutData)
-            .map((x) => x[0])
-            .join(" "),
-        );
-      }
+  const waehleLektion = (wert: string | undefined) => {
+    const nr = Number(wert) || 0;
+    setLektionNr(nr);
+    merke("lektion", String(nr));
+    if (nr > 0) {
+      const text = zeichenAlsText(bekannteZeichen(nr, lektionen() ?? []));
+      setBuchstaben(text);
+      merke("buchstaben", text);
     }
   };
 
+  const aktuelleTreffer = (): string[] | null => {
+    // ohne Verzögerung, falls direkt nach dem Tippen geklickt wird
+    const woerter = woerterListe();
+    if (!woerter) return null;
+    const w = filtereWoerter(
+      woerter,
+      zeichenAusEingabe(buchstaben()),
+      minLaenge() === "" ? 1 : parseInt(minLaenge()),
+      maxLaenge() === "" ? 999 : parseInt(maxLaenge()),
+    );
+    if (w.length === 0) {
+      showNoticeNotification(t("filter.keineWoerter"));
+      return null;
+    }
+    return w;
+  };
+
+  const uebernehmen = (set: boolean) => {
+    const w = aktuelleTreffer();
+    if (!w) return;
+    props.setChainedData({ splitText: w, set });
+    hideModal("WordFilter");
+  };
+
+  const ueben = () => {
+    const w = aktuelleTreffer();
+    if (!w) return;
+    hideModal("WordFilter");
+    starteMitWoertern(w);
+  };
+
+  const passtZurLektion = () =>
+    lektionNr() > 0 &&
+    buchstaben() ===
+      zeichenAlsText(bekannteZeichen(lektionNr(), lektionen() ?? []));
+
+  const herunterladen = () => {
+    const w = aktuelleTreffer();
+    if (!w) return;
+    const n = parseInt(zeichenzahl());
+    if (!(n > 0)) {
+      showNoticeNotification(t("filter.zeichenzahlFehlt"));
+      return;
+    }
+    const text = zufallsText(w, n);
+    const name = passtZurLektion()
+      ? `tipptext-lektion-${lektionNr()}-${n}-zeichen.txt`
+      : `tipptext-${n}-zeichen.txt`;
+    Misc.download({
+      filename: name,
+      data: new Blob([text], { type: "text/plain;charset=utf-8" }),
+    });
+    showSuccessNotification(t("filter.heruntergeladen", { n: text.length }));
+  };
+
+  const zahlFeld = (
+    wert: () => string,
+    setzen: (v: string) => void,
+    schluessel: string,
+  ) => (
+    <input
+      type="number"
+      min="1"
+      class="w-full"
+      value={wert()}
+      onInput={(e) => {
+        setzen(e.currentTarget.value);
+        merke(schluessel, e.currentTarget.value);
+      }}
+    />
+  );
+
   return (
-    <AnimatedModal id="WordFilter" modalClass="max-w-[800px]">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          void form.handleSubmit();
-        }}
-      >
-        <fieldset disabled={loading()} class="grid gap-4">
-          <LabeledField label="language">
-            <SlimSelect
-              appendTo="container"
-              options={languageOptions}
-              selected={language()}
-              onChange={setLanguage}
-              disabled={loading()}
-            />
+    <AnimatedModal
+      id="WordFilter"
+      modalClass="max-w-[600px]"
+      title={t("filter.titel")}
+    >
+      <div class="grid gap-4">
+        <LabeledField label={t("filter.woerterbuch")}>
+          <SlimSelect
+            appendTo="container"
+            options={woerterbuchOptionen}
+            selected={woerterbuch()}
+            onChange={(v) => {
+              if (v === undefined) return;
+              setWoerterbuch(v);
+              merke("woerterbuch", v);
+            }}
+          />
+        </LabeledField>
+        <LabeledField label={t("filter.lektion")}>
+          <SlimSelect
+            appendTo="container"
+            options={lektionsOptionen()}
+            selected={String(lektionNr())}
+            onChange={waehleLektion}
+          />
+        </LabeledField>
+        <LabeledField label={t("filter.buchstaben")}>
+          <input
+            type="text"
+            class="w-full"
+            autocomplete="off"
+            placeholder="asdfjklö en"
+            value={buchstaben()}
+            onInput={(e) => {
+              setBuchstaben(e.currentTarget.value);
+              merke("buchstaben", e.currentTarget.value);
+            }}
+          />
+        </LabeledField>
+        <div class="text-xs text-sub">{t("filter.hinweis")}</div>
+        <div class="grid grid-cols-2 gap-4">
+          <LabeledField label={t("filter.min")}>
+            {zahlFeld(minLaenge, setMinLaenge, "min")}
           </LabeledField>
-          <div class="text-xs text-sub">
-            You can manually filter words by length, regular expressions, words,
-            or characters (separated by spaces) on the left side. On the right
-            side you can generate filters based on a preset and selected layout.
+          <LabeledField label={t("filter.max")}>
+            {zahlFeld(maxLaenge, setMaxLaenge, "max")}
+          </LabeledField>
+        </div>
+        <div class="text-center text-xs text-sub">
+          {(() => {
+            const w = treffer();
+            if (w === null) return t("filter.laedt");
+            return t("filter.gefunden", { n: w.length });
+          })()}
+        </div>
+        <Show when={(treffer()?.length ?? 0) > 0}>
+          <div class="text-center text-sm break-words text-sub">
+            {treffer()?.slice(0, 30).join(" ")}
+            {(treffer()?.length ?? 0) > 30 ? " …" : ""}
           </div>
-
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto_1fr]">
-            <div class="grid gap-4 self-start">
-              <div class="grid grid-cols-2 gap-4">
-                <LabeledField label="min length">
-                  <form.Field name="minLength">
-                    {(field) => <InputField field={field} type="number" />}
-                  </form.Field>
-                </LabeledField>
-                <LabeledField label="max length">
-                  <form.Field name="maxLength">
-                    {(field) => <InputField field={field} type="number" />}
-                  </form.Field>
-                </LabeledField>
-              </div>
-
-              <LabeledField label="regex">
-                <form.Field name="regex">
-                  {(field) => (
-                    <InputField field={field} disabled={isExactMatch()} />
-                  )}
-                </form.Field>
-              </LabeledField>
-
-              <LabeledField label="include">
-                <form.Field name="include">
-                  {(field) => <InputField field={field} />}
-                </form.Field>
-                <form.Field
-                  name="exactMatch"
-                  validators={{
-                    onChange: ({ value }) => {
-                      if (value) {
-                        form.setFieldValue("exclude", "");
-                        form.setFieldValue("regex", "");
-                      }
-                      return undefined;
-                    },
-                  }}
-                >
-                  {(field) => (
-                    <Checkbox
-                      field={field}
-                      label="Exact match only"
-                      disabled={loading()}
-                    />
-                  )}
-                </form.Field>
-              </LabeledField>
-              <LabeledField label="exclude">
-                <form.Field name="exclude">
-                  {(field) => (
-                    <InputField field={field} disabled={isExactMatch()} />
-                  )}
-                </form.Field>
-              </LabeledField>
-            </div>
-
-            <Separator vertical class="hidden md:block" />
-            <Separator class="block md:hidden" />
-
-            <div class="grid gap-4 self-start">
-              <LabeledField label="presets">
-                <SlimSelect
-                  appendTo="container"
-                  options={presetOptions}
-                  selected={preset()}
-                  onChange={setPreset}
-                  disabled={loading()}
-                />
-              </LabeledField>
-              <LabeledField label="layout">
-                <SlimSelect
-                  appendTo="container"
-                  options={layoutOptions}
-                  selected={layout()}
-                  onChange={setLayout}
-                  disabled={loading()}
-                />
-              </LabeledField>
+        </Show>
+        <Show
+          when={!direktModus()}
+          fallback={
+            <>
+              <div class="text-xs text-sub">{t("filter.uebenHinweis")}</div>
               <Button
                 variant="button"
-                text="apply"
-                disabled={loading()}
-                onClick={() => void applyPreset()}
+                fa={{ icon: "fa-keyboard" }}
+                text={t("filter.ueben")}
+                onClick={ueben}
               />
-            </div>
-          </div>
-          <div class="text-center text-xs text-sub">
-            {(() => {
-              const result = matchResult();
-              if (result === null) return "loading words...";
-              if ("error" in result) return result.error;
-              return `${result.words.length} words found`;
-            })()}
-          </div>
-          <div class="text-xs text-sub">
-            {
-              '"Set" replaces the current custom word list with the filter result, "Add" appends the filter result to the current custom word list.'
-            }
-          </div>
-          <div class="grid gap-2">
-            <SubmitButton
-              form={form}
+            </>
+          }
+        >
+          <div class="text-xs text-sub">{t("filter.ersetzenHinweis")}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <Button
               variant="button"
-              text="set"
-              class="flex-1"
-              skipUnchangedCheck
-              disabled={loading()}
-              onClick={() => (submitAction = "set")}
+              text={t("filter.ersetzen")}
+              onClick={() => uebernehmen(true)}
             />
-            <SubmitButton
-              form={form}
+            <Button
               variant="button"
-              text="add"
-              class="flex-1"
-              skipUnchangedCheck
-              disabled={loading()}
-              onClick={() => (submitAction = "add")}
+              text={t("filter.hinzufuegen")}
+              onClick={() => uebernehmen(false)}
             />
           </div>
-        </fieldset>
-      </form>
+          <div class="grid grid-cols-[1fr_auto] items-end gap-2">
+            <LabeledField label={t("filter.zeichenzahl")}>
+              {zahlFeld(zeichenzahl, setZeichenzahl, "zeichenzahl")}
+            </LabeledField>
+            <Button
+              variant="button"
+              fa={{ icon: "fa-file-download" }}
+              text={t("filter.herunterladen")}
+              onClick={herunterladen}
+            />
+          </div>
+        </Show>
+      </div>
     </AnimatedModal>
   );
 }
